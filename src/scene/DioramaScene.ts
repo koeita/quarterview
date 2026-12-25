@@ -34,7 +34,7 @@ export class DioramaScene {
   private cameraAngle = Math.PI / 4; // 45度クォータービュー
   private targetCameraAngle = Math.PI / 4;
   private zoomLevel = 1.0;
-  private readonly frustumBase = 8.9;
+  private readonly frustumBase = 9.7;
 
   private readonly clock = new THREE.Clock();
   private rafId = 0;
@@ -156,7 +156,7 @@ export class DioramaScene {
       elevation,
       Math.sin(this.cameraAngle) * radius
     );
-    this.camera.lookAt(0, -0.45, 0);
+    this.camera.lookAt(0, -0.3, 0);
   }
 
   private updateCameraFrustum(): void {

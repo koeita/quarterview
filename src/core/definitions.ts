@@ -1,7 +1,7 @@
 import type { DayBuildingDef, DayBuildingType, NightOverlayDef, NightOverlayType } from './types';
 
-export const GRID_SIZE = 6;
-export const ROAD_ROW_Z = 2; // 中央やや奥を横切る旧街道
+export const GRID_SIZE = 7;
+export const ROAD_ROW_Z = 3; // 中央（4行目）を横切る完全対称の旧街道
 
 export const INITIAL_ZENI = 130;
 export const INITIAL_YOKA = 35;

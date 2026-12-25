@@ -8,9 +8,10 @@ import type { GameState, ToolSelection } from '../core/types';
 
 export class BuildPalette {
   private readonly titleEl = document.getElementById('palette-title')!;
-  private readonly hintEl = document.getElementById('palette-hint')!;
+  private readonly detailEl = document.getElementById('palette-detail')!;
   private readonly container = document.getElementById('palette-cards')!;
   private readonly onSelect: (tool: ToolSelection) => void;
+  private selectedDescription = '';
 
   constructor(onSelect: (tool: ToolSelection) => void) {
     this.onSelect = onSelect;
@@ -18,23 +19,28 @@ export class BuildPalette {
 
   public render(state: GameState): void {
     this.container.innerHTML = '';
+    this.selectedDescription =
+      state.phase === 'day'
+        ? '空き地をクリックして建築します（旧街道沿いで旅籠・茶屋にボーナス）。'
+        : '昼の建物（社以外）をクリックして裏営業を仕込みます。';
 
     if (state.phase === 'day') {
-      this.titleEl.textContent = '昼の普請（表の建築）';
-      this.hintEl.textContent = '空き地をクリックして建築 / 街道沿いに建てると旅籠・茶屋にボーナス';
+      this.titleEl.textContent = '昼の普請';
 
       for (const id of DAY_BUILDING_ORDER) {
         const def = DAY_BUILDINGS[id];
         const affordable = state.zeni >= def.cost.zeni && state.yoka >= def.cost.yoka;
         const selected =
           state.selectedTool.kind === 'day_build' && state.selectedTool.building === id;
-        const costText = `銭 ${def.cost.zeni}${def.cost.yoka > 0 ? ` / 妖貨 ${def.cost.yoka}` : ''}`;
+        const costText = `銭 ${def.cost.zeni}${def.cost.yoka > 0 ? `・妖貨 ${def.cost.yoka}` : ''}`;
 
-        this.appendCard({
+        if (selected) this.selectedDescription = `${def.name}：${def.description}`;
+
+        this.appendFuda({
           name: def.name,
-          subtitle: def.subtitle,
+          role: def.subtitle,
           costText,
-          description: def.description,
+          description: `${def.name}：${def.description}`,
           accentColor: def.accentColor,
           selected,
           affordable,
@@ -44,32 +50,36 @@ export class BuildPalette {
       }
 
       const demolishSelected = state.selectedTool.kind === 'demolish';
-      this.appendCard({
+      const demolishDesc = '取り壊し：表の建物を解体して建築費の半額を返還します（裏営業も同時解除）。';
+      if (demolishSelected) this.selectedDescription = demolishDesc;
+
+      this.appendFuda({
         name: '取り壊し',
-        subtitle: '解体・半額返還',
-        costText: '建築費50%返還',
-        description: '表の建物を解体し更地に戻します（裏営業も同時解除）。',
+        role: '解体・半額返還',
+        costText: '50% 返還',
+        description: demolishDesc,
         accentColor: '#7d776f',
         selected: demolishSelected,
         affordable: true,
         onClick: () => this.onSelect(demolishSelected ? { kind: 'none' } : { kind: 'demolish' }),
       });
     } else {
-      this.titleEl.textContent = '夜の仕込み（妖怪営業の憑依）';
-      this.hintEl.textContent = '昼の建物（社以外）をクリックして裏営業を仕込む / 結界内は妖貨半減・平穏低下なし';
+      this.titleEl.textContent = '夜の仕込み';
 
       for (const id of NIGHT_OVERLAY_ORDER) {
         const def = NIGHT_OVERLAYS[id];
         const affordable = state.zeni >= def.cost.zeni && state.yoka >= def.cost.yoka;
         const selected =
           state.selectedTool.kind === 'night_overlay' && state.selectedTool.overlay === id;
-        const costText = `銭 ${def.cost.zeni} / 妖貨 ${def.cost.yoka}`;
+        const costText = `銭 ${def.cost.zeni}・妖貨 ${def.cost.yoka}`;
 
-        this.appendCard({
+        if (selected) this.selectedDescription = `${def.name}：${def.description}`;
+
+        this.appendFuda({
           name: def.name,
-          subtitle: def.subtitle,
+          role: def.subtitle,
           costText,
-          description: def.description,
+          description: `${def.name}：${def.description}`,
           accentColor: def.accentColor,
           selected,
           affordable,
@@ -79,22 +89,27 @@ export class BuildPalette {
       }
 
       const exorciseSelected = state.selectedTool.kind === 'exorcise';
-      this.appendCard({
+      const exorciseDesc = 'お祓い：建物に仕込んだ裏営業を解除し、昼の建物だけを残します。';
+      if (exorciseSelected) this.selectedDescription = exorciseDesc;
+
+      this.appendFuda({
         name: 'お祓い',
-        subtitle: '憑依の解除',
+        role: '憑依の解除',
         costText: '無料',
-        description: '建物に仕込んだ裏営業を解除し、昼の建物だけを残します。',
-        accentColor: '#e6dec8',
+        description: exorciseDesc,
+        accentColor: '#d9d2c0',
         selected: exorciseSelected,
         affordable: true,
         onClick: () => this.onSelect(exorciseSelected ? { kind: 'none' } : { kind: 'exorcise' }),
       });
     }
+
+    this.detailEl.textContent = this.selectedDescription;
   }
 
-  private appendCard(opts: {
+  private appendFuda(opts: {
     name: string;
-    subtitle: string;
+    role: string;
     costText: string;
     description: string;
     accentColor: string;
@@ -104,15 +119,19 @@ export class BuildPalette {
   }): void {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `tool-card${opts.selected ? ' selected' : ''}${opts.affordable ? '' : ' unaffordable'}`;
+    btn.className = `fuda-card${opts.selected ? ' selected' : ''}${opts.affordable ? '' : ' unaffordable'}`;
+    btn.style.setProperty('--fuda-accent', opts.accentColor);
     btn.innerHTML = `
-      <div class="tool-card-top">
-        <span class="tool-name"><span class="color-dot" style="background:${opts.accentColor}"></span>${opts.name}</span>
-        <span class="tool-sub">${opts.subtitle}</span>
-      </div>
-      <div class="tool-cost">${opts.costText}</div>
-      <div class="tool-desc">${opts.description}</div>
+      <span class="fuda-name">${opts.name}</span>
+      <span class="fuda-role">${opts.role}</span>
+      <span class="fuda-cost">${opts.costText}</span>
     `;
+    btn.addEventListener('mouseenter', () => {
+      this.detailEl.textContent = opts.description;
+    });
+    btn.addEventListener('mouseleave', () => {
+      this.detailEl.textContent = this.selectedDescription;
+    });
     btn.addEventListener('click', opts.onClick);
     this.container.appendChild(btn);
   }

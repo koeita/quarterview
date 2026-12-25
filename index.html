@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;700&display=swap"
       rel="stylesheet"
     />
   </head>
@@ -15,73 +15,92 @@
     <div id="app">
       <div id="canvas-container"></div>
 
-      <!-- 上部HUD -->
-      <header id="top-hud" class="panel">
-        <div class="title-block">
-          <span class="phase-badge" id="phase-badge">昼・宿場町</span>
-          <h1 class="game-title">昼夜の宿場町 <span class="tentative">（仮）</span></h1>
-          <span class="day-counter" id="day-counter">一日目</span>
-        </div>
-
-        <div class="resources-bar">
-          <div class="resource-item" title="昼の宿場町で稼ぐ通貨">
-            <span class="res-label">銭</span>
-            <span class="res-value" id="res-zeni">120</span>
-            <span class="res-delta" id="delta-zeni">+0</span>
+      <!-- 左上：題箋と落款 -->
+      <header id="title-plaque" class="washi-frame">
+        <div class="seal-stamp" id="phase-seal" aria-label="現在の刻">昼</div>
+        <div class="title-meta">
+          <div class="title-line">
+            <h1 class="game-title">昼夜の宿場町</h1>
+            <span class="tentative">仮</span>
           </div>
-          <div class="resource-item" title="夜の妖怪横丁で稼ぐ通貨">
-            <span class="res-label">妖貨</span>
-            <span class="res-value" id="res-yoka">30</span>
-            <span class="res-delta" id="delta-yoka">+0</span>
+          <div class="sub-line">
+            <span id="phase-label">宿場町の刻</span>
+            <span class="sep">／</span>
+            <span id="day-counter">1日目</span>
           </div>
-          <div class="resource-item peace-item" title="0になると町が破綻します">
-            <div class="peace-header">
-              <span class="res-label">平穏度</span>
-              <span class="res-value" id="res-peace">80 / 100</span>
-              <span class="res-delta" id="delta-peace">+0</span>
-            </div>
-            <div class="peace-bar-track">
-              <div class="peace-bar-fill" id="peace-bar-fill"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="hud-actions">
-          <button id="btn-rotate-left" class="icon-btn" title="視点を左に90度回転 (Q)">↺</button>
-          <button id="btn-rotate-right" class="icon-btn" title="視点を右に90度回転 (E)">↻</button>
-          <button id="btn-phase-advance" class="primary-btn">宵へ移る</button>
         </div>
       </header>
 
-      <!-- 左：ホバー/選択マス情報 -->
-      <aside id="tile-inspector" class="panel hidden">
-        <div class="inspector-header">
-          <span id="inspector-coord">(0, 0)</span>
-          <span id="inspector-status" class="status-tag"></span>
+      <!-- 右上：帳簿と操作 -->
+      <section id="ledger-hud" class="washi-frame" aria-label="収支と操作">
+        <div class="ledger-group">
+          <div class="ledger-cell" title="昼の宿場町で稼ぐ通貨">
+            <span class="ledger-label">銭</span>
+            <div class="ledger-num-row">
+              <span class="ledger-val" id="res-zeni">130</span>
+              <span class="ledger-delta" id="delta-zeni">+0</span>
+            </div>
+          </div>
+
+          <div class="ledger-cell" title="夜の妖怪横丁で稼ぐ通貨">
+            <span class="ledger-label">妖貨</span>
+            <div class="ledger-num-row">
+              <span class="ledger-val" id="res-yoka">35</span>
+              <span class="ledger-delta" id="delta-yoka">+0</span>
+            </div>
+          </div>
+
+          <div class="ledger-cell peace-cell" title="0になると町が破綻します">
+            <div class="peace-top">
+              <span class="ledger-label">平穏</span>
+              <span class="ledger-val" id="res-peace">80</span>
+              <span class="ledger-delta" id="delta-peace">+0</span>
+            </div>
+            <div class="peace-ticks" id="peace-ticks" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="ledger-actions">
+          <button id="btn-rotate-left" class="koma-btn" title="視点を左に90度回転 (Q)">↺</button>
+          <button id="btn-rotate-right" class="koma-btn" title="視点を右に90度回転 (E)">↻</button>
+          <button id="btn-phase-advance" class="vermilion-btn">宵へ移る</button>
+        </div>
+      </section>
+
+      <!-- 左：区画帳（ホバー中のみ表示） -->
+      <aside id="tile-inspector" class="washi-frame hidden">
+        <div class="inspector-head">
+          <span id="inspector-coord">区画 (1, 1)</span>
+          <span id="inspector-status" class="inspector-stamp">空き地</span>
         </div>
         <div id="inspector-body" class="inspector-body"></div>
       </aside>
 
-      <!-- 下部：建築・憑依パレット -->
-      <footer id="bottom-palette" class="panel">
-        <div class="palette-header">
-          <span id="palette-title">昼の普請（建築）</span>
-          <span id="palette-hint" class="palette-hint">空き地をクリックして建築 / 同じツールで選択解除</span>
+      <!-- 下部：木札パレット -->
+      <footer id="bottom-palette" class="washi-frame">
+        <div class="palette-caption">
+          <span id="palette-title" class="palette-heading">昼の普請</span>
+          <span id="palette-detail" class="palette-detail">空き地をクリックして建築します。</span>
         </div>
-        <div id="palette-cards" class="palette-cards"></div>
+        <div id="palette-cards" class="fuda-row"></div>
       </footer>
 
       <!-- トースト通知 -->
       <div id="toast-container"></div>
 
-      <!-- 1日決算 / ゲームオーバーモーダル -->
+      <!-- 朝決算・大福帳モーダル -->
       <div id="summary-modal" class="modal-backdrop hidden">
-        <div class="modal-card panel">
-          <h2 id="modal-title" class="modal-title">朝の決算</h2>
-          <p id="modal-subtitle" class="modal-subtitle"></p>
+        <div class="modal-ledger washi-frame">
+          <div class="modal-head">
+            <span class="seal-stamp small" id="modal-seal">朝</span>
+            <div>
+              <h2 id="modal-title" class="modal-title">朝の決算</h2>
+              <p id="modal-subtitle" class="modal-subtitle"></p>
+            </div>
+          </div>
           <div id="modal-body" class="modal-body"></div>
           <div class="modal-footer">
-            <button id="modal-confirm-btn" class="primary-btn">次の日へ</button>
+            <button id="modal-confirm-btn" class="vermilion-btn">次の日へ</button>
           </div>
         </div>
       </div>

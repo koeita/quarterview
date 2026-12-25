@@ -6,6 +6,7 @@ function formatSigned(n: number): string {
 
 export class SummaryModal {
   private readonly backdrop = document.getElementById('summary-modal')!;
+  private readonly sealEl = document.getElementById('modal-seal')!;
   private readonly titleEl = document.getElementById('modal-title')!;
   private readonly subtitleEl = document.getElementById('modal-subtitle')!;
   private readonly bodyEl = document.getElementById('modal-body')!;
@@ -25,16 +26,19 @@ export class SummaryModal {
     this.onConfirmAction = onConfirm;
 
     if (record.isGameOver) {
+      this.sealEl.textContent = '破';
       this.titleEl.textContent = '町の平穏が崩れました';
       this.subtitleEl.textContent = `${record.day}日目の夜、妖怪横丁の妖気が宿場町を呑み込みました。`;
       this.confirmBtn.textContent = '最初からやり直す';
     } else if (record.isMilestoneReached) {
+      this.sealEl.textContent = '祝';
       this.titleEl.textContent = `宿場町繁栄（${record.day}日達成）`;
-      this.subtitleEl.textContent = '昼の賑わいと夜の幻想を見事に両立させました！そのまま経営を続けることもできます。';
+      this.subtitleEl.textContent = '昼の賑わいと夜の幻想を見事に両立させました。このまま続けることもできます。';
       this.confirmBtn.textContent = 'そのまま続ける';
     } else {
+      this.sealEl.textContent = '朝';
       this.titleEl.textContent = `${record.day}日目の朝決算`;
-      this.subtitleEl.textContent = '昨日の昼の宿場町と夜の妖怪横丁の収支がまとまりました。';
+      this.subtitleEl.textContent = '昼の宿場町と夜の妖怪横丁の収支がまとまりました。';
       this.confirmBtn.textContent = `${record.day + 1}日目の昼へ`;
     }
 

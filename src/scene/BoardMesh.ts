@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GRID_SIZE, ROAD_ROW_Z } from '../core/definitions';
 
-export const TILE_SIZE = 1.65;
+export const TILE_SIZE = 1.5;
 
 export interface BoardTileCoord {
   x: number;
@@ -166,10 +166,12 @@ export class BoardMesh {
   }
 
   private buildRoadDecorations(): void {
-    // 旧街道の両端に小さな石灯籠を配置（夜にほのかに点灯）
+    // 旧街道の両端・両脇に対称に石灯籠を4基配置（夜にほのかに点灯）
     const endpoints = [
-      { x: 0, z: ROAD_ROW_Z, dx: -0.68, dz: -0.62 },
-      { x: GRID_SIZE - 1, z: ROAD_ROW_Z, dx: 0.68, dz: 0.62 },
+      { x: 0, z: ROAD_ROW_Z, dx: -0.62, dz: -0.58 },
+      { x: 0, z: ROAD_ROW_Z, dx: -0.62, dz: 0.58 },
+      { x: GRID_SIZE - 1, z: ROAD_ROW_Z, dx: 0.62, dz: -0.58 },
+      { x: GRID_SIZE - 1, z: ROAD_ROW_Z, dx: 0.62, dz: 0.58 },
     ];
     const stoneMat = new THREE.MeshStandardMaterial({ color: '#8f8b84', roughness: 0.9 });
 
