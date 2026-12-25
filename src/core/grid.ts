@@ -3,12 +3,10 @@ import type { NaturePropType, TileData } from './types';
 
 function pickInitialNatureProp(x: number, z: number): NaturePropType {
   if (z === ROAD_ROW_Z) return 'none';
-  // 街道すぐ横の中央エリアは開けておき、四隅・外周に和風の自然物を対称寄りに点在させる
   const distX = Math.abs(x - 3);
   const distZ = Math.abs(z - 3);
   if (distX <= 1 && distZ <= 1) return 'none';
 
-  // 左右対称な配置パターン
   const symX = Math.min(x, GRID_SIZE - 1 - x);
   const symZ = Math.min(z, GRID_SIZE - 1 - z);
 
@@ -29,6 +27,7 @@ export function createInitialGrid(): TileData[][] {
         z,
         isRoad: z === ROAD_ROW_Z,
         natureProp: pickInitialNatureProp(x, z),
+        decor: null,
         dayBuilding: null,
         level: 1,
         nightOverlay: null,
@@ -37,6 +36,10 @@ export function createInitialGrid(): TileData[][] {
     grid.push(row);
   }
   return grid;
+}
+
+export function isPathLike(tile: TileData): boolean {
+  return tile.isRoad || tile.decor === 'path';
 }
 
 export function cloneGrid(grid: TileData[][]): TileData[][] {
@@ -54,6 +57,17 @@ const ORTHOGONAL_DIRS: ReadonlyArray<readonly [number, number]> = [
   [-1, 0],
 ];
 
+const SURROUNDING_8_DIRS: ReadonlyArray<readonly [number, number]> = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [-1, 0],
+  [1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+];
+
 export function getOrthogonalNeighbors(grid: TileData[][], x: number, z: number): TileData[] {
   const result: TileData[] = [];
   for (const [dx, dz] of ORTHOGONAL_DIRS) {
@@ -69,6 +83,30 @@ export function getOrthogonalNeighbors(grid: TileData[][], x: number, z: number)
 export function getOrthogonalCoords(x: number, z: number): Array<{ x: number; z: number }> {
   const result: Array<{ x: number; z: number }> = [];
   for (const [dx, dz] of ORTHOGONAL_DIRS) {
+    const nx = x + dx;
+    const nz = z + dz;
+    if (isInBounds(nx, nz)) {
+      result.push({ x: nx, z: nz });
+    }
+  }
+  return result;
+}
+
+export function getSurrounding8Neighbors(grid: TileData[][], x: number, z: number): TileData[] {
+  const result: TileData[] = [];
+  for (const [dx, dz] of SURROUNDING_8_DIRS) {
+    const nx = x + dx;
+    const nz = z + dz;
+    if (isInBounds(nx, nz)) {
+      result.push(grid[nz][nx]);
+    }
+  }
+  return result;
+}
+
+export function getSurrounding8Coords(x: number, z: number): Array<{ x: number; z: number }> {
+  const result: Array<{ x: number; z: number }> = [];
+  for (const [dx, dz] of SURROUNDING_8_DIRS) {
     const nx = x + dx;
     const nz = z + dz;
     if (isInBounds(nx, nz)) {

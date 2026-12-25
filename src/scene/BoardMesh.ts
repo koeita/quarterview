@@ -43,8 +43,8 @@ export class BoardMesh {
     this.hoverRing.visible = false;
     this.group.add(this.hoverRing);
 
-    // 影響範囲プレビュー（最大4方向）
-    for (let i = 0; i < 4; i++) {
+    // 影響範囲プレビュー（最大8方向：火の見櫓の3×3にも対応）
+    for (let i = 0; i < 8; i++) {
       const rGeo = new THREE.PlaneGeometry(TILE_SIZE * 0.88, TILE_SIZE * 0.88);
       rGeo.rotateX(-Math.PI / 2);
       const rMat = new THREE.MeshBasicMaterial({

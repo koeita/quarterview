@@ -22,7 +22,6 @@ export function createNightOverlayMesh(type: NightOverlayType): NightOverlayHand
   const lanterns: NightOverlayHandle['lanterns'] = [];
 
   if (type === 'sakaba') {
-    // 妖怪酒場：軒先に4つの赤提灯＋暖色の灯り
     const lanternMat = new THREE.MeshStandardMaterial({
       color: '#ff523b',
       emissive: '#ff3b22',
@@ -63,7 +62,6 @@ export function createNightOverlayMesh(type: NightOverlayType): NightOverlayHand
     group.add(light);
     lights.push({ light, maxIntensity: 2.4 });
   } else if (type === 'kitsune') {
-    // 狐の甘味処：琥珀色の行灯×2＋屋根上の狐面
     const andonMat = new THREE.MeshStandardMaterial({
       color: '#ffd98c',
       emissive: '#f59e2d',
@@ -90,7 +88,6 @@ export function createNightOverlayMesh(type: NightOverlayType): NightOverlayHand
       group.add(paperSide);
     }
 
-    // 狐面モチーフ（屋根前に浮かぶ）
     const maskGroup = new THREE.Group();
     maskGroup.position.set(0, 1.28, 0.42);
     const maskMat = new THREE.MeshStandardMaterial({
@@ -121,8 +118,33 @@ export function createNightOverlayMesh(type: NightOverlayType): NightOverlayHand
     light.position.set(0, 0.75, 0.55);
     group.add(light);
     lights.push({ light, maxIntensity: 2.1 });
+  } else if (type === 'kappa') {
+    // 河童の湯処：翠色の提灯×3＋光る湯気球
+    const jadeMat = new THREE.MeshStandardMaterial({
+      color: '#7ef2c8',
+      emissive: '#2ec48f',
+      emissiveIntensity: 0,
+      roughness: 0.3,
+    });
+    emissiveMaterials.push(jadeMat);
+
+    const pos: Array<[number, number, number]> = [
+      [-0.54, 0.74, 0.58],
+      [0.54, 0.74, 0.58],
+      [0, 1.18, 0.48],
+    ];
+    pos.forEach(([x, y, z], i) => {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), jadeMat);
+      orb.position.set(x, y, z);
+      group.add(orb);
+      lanterns.push({ mesh: orb, phase: i * 1.7 });
+    });
+
+    const light = new THREE.PointLight('#38d99c', 0, 3.8, 1.8);
+    light.position.set(0, 0.9, 0.5);
+    group.add(light);
+    lights.push({ light, maxIntensity: 2.2 });
   } else if (type === 'onibi') {
-    // 鬼火の骨董市：周囲を浮遊する浅葱色の鬼火×3
     const coreMat = new THREE.MeshStandardMaterial({
       color: '#a8fffb',
       emissive: '#2ce0d8',
@@ -163,8 +185,45 @@ export function createNightOverlayMesh(type: NightOverlayType): NightOverlayHand
     light.position.set(0, 1.15, 0);
     group.add(light);
     lights.push({ light, maxIntensity: 2.6 });
+  } else if (type === 'tengu') {
+    // 天狗の賭場：大型の紅蓮提灯×2＋屋根上の天狗面
+    const crimsonMat = new THREE.MeshStandardMaterial({
+      color: '#ff3838',
+      emissive: '#d91c1c',
+      emissiveIntensity: 0,
+      roughness: 0.3,
+    });
+    emissiveMaterials.push(crimsonMat);
+
+    const pos: Array<[number, number, number]> = [
+      [-0.58, 0.78, 0.58],
+      [0.58, 0.78, 0.58],
+    ];
+    pos.forEach(([x, y, z], i) => {
+      const bigLantern = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), crimsonMat);
+      bigLantern.scale.set(0.9, 1.35, 0.9);
+      bigLantern.position.set(x, y, z);
+      group.add(bigLantern);
+      lanterns.push({ mesh: bigLantern, phase: i * 1.9 });
+    });
+
+    // 天狗面（赤い顔＋長い鼻）
+    const tengu = new THREE.Group();
+    tengu.position.set(0, 1.32, 0.44);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), crimsonMat);
+    tengu.add(face);
+    const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.24, 6), crimsonMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.z = 0.16;
+    tengu.add(nose);
+    group.add(tengu);
+    lanterns.push({ mesh: tengu, phase: 0.8 });
+
+    const light = new THREE.PointLight('#ff2e2e', 0, 4.4, 1.6);
+    light.position.set(0, 1.0, 0.55);
+    group.add(light);
+    lights.push({ light, maxIntensity: 2.9 });
   } else if (type === 'tanuki') {
-    // 化け狸の鎮め亭：藤紫の丸提灯＋軒先の狸の置物
     const purpleLanternMat = new THREE.MeshStandardMaterial({
       color: '#d4b8ff',
       emissive: '#9b6be8',
@@ -184,7 +243,6 @@ export function createNightOverlayMesh(type: NightOverlayType): NightOverlayHand
       lanterns.push({ mesh: orb, phase: idx * 2.1 });
     });
 
-    // ローポリ狸の置物
     const tanuki = new THREE.Group();
     tanuki.position.set(0, 0, 0.62);
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), MAT_FUR);
@@ -205,6 +263,32 @@ export function createNightOverlayMesh(type: NightOverlayType): NightOverlayHand
     light.position.set(0, 0.7, 0.52);
     group.add(light);
     lights.push({ light, maxIntensity: 2.0 });
+  } else if (type === 'zashiki') {
+    // 座敷童の宿：柔らかな金色の鞠・ほたる火が周囲を舞う
+    const goldOrbMat = new THREE.MeshStandardMaterial({
+      color: '#fff2b8',
+      emissive: '#f2c14e',
+      emissiveIntensity: 0,
+      roughness: 0.25,
+    });
+    emissiveMaterials.push(goldOrbMat);
+
+    for (let i = 0; i < 3; i++) {
+      const mari = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 1), goldOrbMat);
+      group.add(mari);
+      orbiters.push({
+        mesh: mari,
+        radius: 0.62,
+        speed: 0.85 + i * 0.12,
+        phase: (i * Math.PI * 2) / 3,
+        baseY: 0.92 + i * 0.18,
+      });
+    }
+
+    const light = new THREE.PointLight('#ffd269', 0, 4.0, 1.8);
+    light.position.set(0, 1.05, 0);
+    group.add(light);
+    lights.push({ light, maxIntensity: 2.3 });
   }
 
   return { type, group, emissiveMaterials, lights, orbiters, lanterns };
@@ -215,7 +299,6 @@ export function updateNightOverlayVisuals(
   nightFactor: number,
   elapsedTime: number
 ): void {
-  // 昼はほぼ見えなくし、夕方〜夜にふわっと立ち上げる
   const visibility = THREE.MathUtils.smoothstep(nightFactor, 0.15, 0.85);
   handle.group.visible = visibility > 0.01;
   if (!handle.group.visible) return;

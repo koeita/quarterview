@@ -1,7 +1,32 @@
 export type Phase = 'day' | 'night';
 
-export type DayBuildingType = 'hatago' | 'chaya' | 'kura' | 'yashiro';
-export type NightOverlayType = 'sakaba' | 'kitsune' | 'onibi' | 'tanuki';
+export type DayBuildingType =
+  | 'hatago'
+  | 'chaya'
+  | 'kura'
+  | 'yashiro'
+  | 'yuya'
+  | 'kajiya'
+  | 'gofuku'
+  | 'yagura';
+
+export type NightOverlayType =
+  | 'sakaba'
+  | 'kitsune'
+  | 'onibi'
+  | 'tanuki'
+  | 'kappa'
+  | 'tengu'
+  | 'zashiki';
+
+export type DecorType =
+  | 'path'
+  | 'sakura'
+  | 'lantern'
+  | 'pond'
+  | 'bamboo_garden'
+  | 'jizo';
+
 export type NaturePropType = 'none' | 'pine' | 'bamboo' | 'rock';
 export type BuildingLevel = 1 | 2;
 
@@ -20,6 +45,7 @@ export interface CalendarEventDef {
 export type ToolSelection =
   | { kind: 'none' }
   | { kind: 'day_build'; building: DayBuildingType }
+  | { kind: 'decor_build'; decor: DecorType }
   | { kind: 'night_overlay'; overlay: NightOverlayType }
   | { kind: 'demolish' }
   | { kind: 'exorcise' };
@@ -27,8 +53,9 @@ export type ToolSelection =
 export interface TileData {
   x: number;
   z: number;
-  isRoad: boolean;
+  isRoad: boolean; // 初期の固定旧街道
   natureProp: NaturePropType;
+  decor: DecorType | null; // プレイヤーが敷いた小路・装飾品
   dayBuilding: DayBuildingType | null;
   level: BuildingLevel;
   nightOverlay: NightOverlayType | null;
@@ -56,6 +83,16 @@ export interface DayBuildingDef {
   accentColor: string;
 }
 
+export interface DecorDef {
+  id: DecorType;
+  name: string;
+  subtitle: string;
+  cost: Cost;
+  basePeace: number;
+  description: string;
+  accentColor: string;
+}
+
 export interface NightOverlayDef {
   id: NightOverlayType;
   name: string;
@@ -72,7 +109,7 @@ export interface TileEvaluation {
   z: number;
   bustle: number;
   isWarded: boolean;
-  hasStrongWard: boolean; // 大社（Lv.2）の結界
+  hasStrongWard: boolean;
   wardCount: number;
   kuraBonusDay: number;
   kuraBonusNight: number;

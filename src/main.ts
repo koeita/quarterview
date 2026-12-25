@@ -1,12 +1,12 @@
 import './styles/main.css';
 import { SoundEngine } from './audio/SoundEngine';
 import { DAY_BUILDINGS, GRID_SIZE } from './core/definitions';
-import { getOrthogonalCoords } from './core/grid';
+import { getOrthogonalCoords, getSurrounding8Coords } from './core/grid';
 import { simulateToolPreview } from './core/simulation';
 import { GameStore } from './core/state';
-import type { BuildingLevel, DayBuildingType, ToolSelection } from './core/types';
+import type { ToolSelection } from './core/types';
 import type { BoardTileCoord } from './scene/BoardMesh';
-import { DioramaScene } from './scene/DioramaScene';
+import { DioramaScene, type GhostSpec } from './scene/DioramaScene';
 import { BuildPalette } from './ui/BuildPalette';
 import { HudView } from './ui/HudView';
 import { SummaryModal } from './ui/SummaryModal';
@@ -67,22 +67,22 @@ const diorama = new DioramaScene(canvasContainer, {
 function getHoverRangeAndGhost(coord: BoardTileCoord): {
   affected: BoardTileCoord[];
   rangeColor: string;
-  ghost: { type: DayBuildingType; level: BuildingLevel } | null;
+  ghost: GhostSpec | null;
 } {
   const tile = store.state.grid[coord.z][coord.x];
   const tool = store.state.selectedTool;
   let affected: BoardTileCoord[] = [];
   let rangeColor = '#6ce5d8';
-  let ghost: { type: DayBuildingType; level: BuildingLevel } | null = null;
+  let ghost: GhostSpec | null = null;
 
   if (tool.kind === 'day_build') {
-    if (tile.dayBuilding === null && !tile.isRoad) {
-      ghost = { type: tool.building, level: 1 };
+    if (tile.dayBuilding === null && tile.decor === null && !tile.isRoad) {
+      ghost = { kind: 'building', type: tool.building, level: 1 };
     } else if (tile.dayBuilding === tool.building && tile.level === 1) {
-      ghost = { type: tool.building, level: 2 };
+      ghost = { kind: 'building', type: tool.building, level: 2 };
     }
 
-    if (tool.building === 'hatago') {
+    if (tool.building === 'hatago' || tool.building === 'yuya') {
       affected = getOrthogonalCoords(coord.x, coord.z);
       rangeColor = '#d9a44a';
     } else if (tool.building === 'kura') {
@@ -91,6 +91,29 @@ function getHoverRangeAndGhost(coord: BoardTileCoord): {
     } else if (tool.building === 'yashiro') {
       affected = getOrthogonalCoords(coord.x, coord.z);
       rangeColor = '#f7e9be';
+    } else if (tool.building === 'yagura') {
+      affected = getSurrounding8Coords(coord.x, coord.z);
+      rangeColor = '#d9b589';
+    }
+  } else if (tool.kind === 'decor_build') {
+    if (tile.dayBuilding === null && !tile.isRoad && tile.decor !== tool.decor) {
+      ghost = { kind: 'decor', type: tool.decor };
+    }
+    if (tool.decor === 'sakura') {
+      affected = getOrthogonalCoords(coord.x, coord.z);
+      rangeColor = '#e6a3b5';
+    } else if (tool.decor === 'lantern') {
+      affected = getOrthogonalCoords(coord.x, coord.z);
+      rangeColor = '#dfa144';
+    } else if (tool.decor === 'pond') {
+      affected = getOrthogonalCoords(coord.x, coord.z);
+      rangeColor = '#4bc4be';
+    } else if (tool.decor === 'jizo') {
+      affected = getOrthogonalCoords(coord.x, coord.z);
+      rangeColor = '#d98c7a';
+    } else if (tool.decor === 'path') {
+      affected = getOrthogonalCoords(coord.x, coord.z);
+      rangeColor = '#c4baa8';
     }
   } else if (tool.kind === 'night_overlay') {
     const canPossess = tile.dayBuilding !== null && DAY_BUILDINGS[tile.dayBuilding].canPossess;
@@ -101,6 +124,9 @@ function getHoverRangeAndGhost(coord: BoardTileCoord): {
       } else if (tool.overlay === 'onibi') {
         affected = getOrthogonalCoords(coord.x, coord.z);
         rangeColor = '#4bc4be';
+      } else if (tool.overlay === 'zashiki') {
+        affected = getOrthogonalCoords(coord.x, coord.z);
+        rangeColor = '#f2c14e';
       }
     }
   }

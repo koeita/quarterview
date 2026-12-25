@@ -3,6 +3,8 @@ import type {
   CalendarEventId,
   DayBuildingDef,
   DayBuildingType,
+  DecorDef,
+  DecorType,
   NightOverlayDef,
   NightOverlayType,
 } from './types';
@@ -10,8 +12,8 @@ import type {
 export const GRID_SIZE = 7;
 export const ROAD_ROW_Z = 3; // 中央（4行目）を横切る完全対称の旧街道
 
-export const INITIAL_ZENI = 140;
-export const INITIAL_YOKA = 40;
+export const INITIAL_ZENI = 160;
+export const INITIAL_YOKA = 45;
 export const INITIAL_PEACE = 80;
 export const MAX_PEACE = 100;
 export const MILESTONE_DAY = 10;
@@ -29,7 +31,7 @@ export const DAY_BUILDINGS: Record<DayBuildingType, DayBuildingDef> = {
     basePeace: 0,
     lv2BasePeace: 0,
     canPossess: true,
-    description: '周囲4マスに賑わい供給。街道沿いで銭+6。同種重ねで「大旅籠」へ格上げ可。',
+    description: '周囲4マスに賑わい供給。道沿いで銭+6。同種重ねで「大旅籠」へ格上げ可。',
     upgradeDescription: '大旅籠（Lv.2）：基礎銭30、周囲賑わい+2、裏営業の器ボーナス+35%。',
     accentColor: '#b57b42',
   },
@@ -45,9 +47,57 @@ export const DAY_BUILDINGS: Record<DayBuildingType, DayBuildingDef> = {
     basePeace: 0,
     lv2BasePeace: 0,
     canPossess: true,
-    description: '隣接する旅籠ごとに銭+5、街道沿いで銭+3。同種重ねで「甘味茶屋」へ格上げ可。',
-    upgradeDescription: '甘味茶屋（Lv.2）：基礎銭18、隣接旅籠ごとに銭+8、街道沿いで銭+5。',
+    description: '隣接する旅籠ごとに銭+5、道沿いで銭+3。同種重ねで「甘味茶屋」へ格上げ可。',
+    upgradeDescription: '甘味茶屋（Lv.2）：基礎銭18、隣接旅籠ごとに銭+8、道沿いで銭+5。',
     accentColor: '#b84232',
+  },
+  yuya: {
+    id: 'yuya',
+    name: '湯屋',
+    upgradeName: '大湯屋',
+    subtitle: '癒しと賑わい',
+    cost: { zeni: 55, yoka: 5 },
+    upgradeCost: { zeni: 85, yoka: 25 },
+    baseZeni: 22,
+    lv2BaseZeni: 36,
+    basePeace: 3,
+    lv2BasePeace: 6,
+    canPossess: true,
+    description: '周囲4マスに賑わい+1＆毎朝平穏+3。隣接の茶屋ごとに銭+6。河童の湯処と好相性。',
+    upgradeDescription: '大湯屋（Lv.2）：基礎銭36、平穏+6、隣接茶屋ごとに銭+10。',
+    accentColor: '#3c7a89',
+  },
+  gofuku: {
+    id: 'gofuku',
+    name: '呉服屋',
+    upgradeName: '大呉服店',
+    subtitle: '道沿い豪商',
+    cost: { zeni: 60, yoka: 10 },
+    upgradeCost: { zeni: 95, yoka: 25 },
+    baseZeni: 20,
+    lv2BaseZeni: 34,
+    basePeace: 0,
+    lv2BasePeace: 0,
+    canPossess: true,
+    description: '隣接する道1マスごとに銭+7、マスの賑わい×3の銭を加算。小路と組むと大稼ぎ。',
+    upgradeDescription: '大呉服店（Lv.2）：基礎銭34、隣接道ごとに銭+11、賑わい×5加算。',
+    accentColor: '#8e4a6d',
+  },
+  kajiya: {
+    id: 'kajiya',
+    name: '鍛冶屋',
+    upgradeName: '名匠鍛冶',
+    subtitle: '高収益・煙',
+    cost: { zeni: 50, yoka: 0 },
+    upgradeCost: { zeni: 80, yoka: 20 },
+    baseZeni: 28,
+    lv2BaseZeni: 46,
+    basePeace: -2,
+    lv2BasePeace: -3,
+    canPossess: true,
+    description: '高収益(銭+28)だが毎朝平穏-2。隣接の蔵ごとに銭+8。鬼火を仕込むと妖貨+8。',
+    upgradeDescription: '名匠鍛冶（Lv.2）：基礎銭46、隣接蔵ごとに銭+14、平穏-3。',
+    accentColor: '#c45b2b',
   },
   kura: {
     id: 'kura',
@@ -78,12 +128,103 @@ export const DAY_BUILDINGS: Record<DayBuildingType, DayBuildingDef> = {
     lv2BasePeace: 13,
     canPossess: false,
     description: '毎朝平穏+8。周囲4マスに結界（裏収益半減・平穏低下無効）。格上げで「大社」へ。',
-    upgradeDescription: '大社（Lv.2）：毎朝平穏+13、結界内の裏収益低下を75%維持へ緩和。',
+    upgradeDescription: '大社（Lv.2）：毎朝平穏+13、結界内の裏収益を75%維持へ緩和。',
     accentColor: '#a63426',
+  },
+  yagura: {
+    id: 'yagura',
+    name: '火の見櫓',
+    upgradeName: '大見張り櫓',
+    subtitle: '広域警戒・3×3',
+    cost: { zeni: 55, yoka: 15 },
+    upgradeCost: { zeni: 85, yoka: 30 },
+    baseZeni: 0,
+    lv2BaseZeni: 0,
+    basePeace: 4,
+    lv2BasePeace: 7,
+    canPossess: false,
+    description: '毎朝平穏+4。周囲8マス(3×3)の平穏低下を各-2緩和（裏収益を止めない）。憑依不可。',
+    upgradeDescription: '大見張り櫓（Lv.2）：毎朝平穏+7、周囲8マスの平穏低下を各-4緩和。',
+    accentColor: '#6d5440',
   },
 };
 
-export const DAY_BUILDING_ORDER: DayBuildingType[] = ['hatago', 'chaya', 'kura', 'yashiro'];
+export const DAY_BUILDING_ORDER: DayBuildingType[] = [
+  'hatago',
+  'chaya',
+  'yuya',
+  'gofuku',
+  'kajiya',
+  'kura',
+  'yashiro',
+  'yagura',
+];
+
+export const DECOR_ITEMS: Record<DecorType, DecorDef> = {
+  path: {
+    id: 'path',
+    name: '石畳の小路',
+    subtitle: '道・街道拡張',
+    cost: { zeni: 10, yoka: 0 },
+    basePeace: 0,
+    description: '旧街道と同じ「道」扱い。隣接する旅籠・茶屋・呉服屋の道沿いボーナスを発動。',
+    accentColor: '#9c9282',
+  },
+  sakura: {
+    id: 'sakura',
+    name: '桜の木',
+    subtitle: '景観・賑わい',
+    cost: { zeni: 20, yoka: 0 },
+    basePeace: 2,
+    description: '周囲4マスに賑わい+1、毎朝平穏+2。町並みを華やかに彩ります。',
+    accentColor: '#d98a9e',
+  },
+  lantern: {
+    id: 'lantern',
+    name: '石灯籠',
+    subtitle: '夜灯り・妖貨増',
+    cost: { zeni: 18, yoka: 5 },
+    basePeace: 0,
+    description: '夜に琥珀色に点灯。周囲4マスの裏営業に妖貨+4＆平穏低下を-1緩和。',
+    accentColor: '#dfa144',
+  },
+  pond: {
+    id: 'pond',
+    name: '庭園の池',
+    subtitle: '太鼓橋・銭増幅',
+    cost: { zeni: 35, yoka: 5 },
+    basePeace: 3,
+    description: '太鼓橋のある和風庭園。毎朝平穏+3、周囲4マスの昼収益(銭)を+15%増幅。',
+    accentColor: '#3f7d8a',
+  },
+  bamboo_garden: {
+    id: 'bamboo_garden',
+    name: '竹林の庭',
+    subtitle: '静寂・平穏回復',
+    cost: { zeni: 22, yoka: 0 },
+    basePeace: 4,
+    description: '青竹と鹿威しの小庭。安価に毎朝平穏+4をもたらします。',
+    accentColor: '#5c854b',
+  },
+  jizo: {
+    id: 'jizo',
+    name: 'お地蔵さま',
+    subtitle: '辻の守り神',
+    cost: { zeni: 20, yoka: 5 },
+    basePeace: 3,
+    description: '毎朝平穏+3、周囲4マスの裏営業による平穏低下を各-1緩和。',
+    accentColor: '#b84232',
+  },
+};
+
+export const DECOR_ORDER: DecorType[] = [
+  'path',
+  'sakura',
+  'lantern',
+  'pond',
+  'bamboo_garden',
+  'jizo',
+];
 
 export const NIGHT_OVERLAYS: Record<NightOverlayType, NightOverlayDef> = {
   sakaba: {
@@ -103,8 +244,18 @@ export const NIGHT_OVERLAYS: Record<NightOverlayType, NightOverlayDef> = {
     cost: { zeni: 10, yoka: 10 },
     baseYoka: 8,
     peacePenalty: 2,
-    description: '平穏低下が小さい(平穏-2/夜)。茶屋に憑依すると翌朝の銭+10。',
+    description: '平穏低下が小さい(平穏-2/夜)。茶屋に憑依すると翌朝の銭+10(Lv2は+14)。',
     accentColor: '#dfa144',
+  },
+  kappa: {
+    id: 'kappa',
+    name: '河童の湯処',
+    subtitle: '翠提灯・湯屋特化',
+    cost: { zeni: 15, yoka: 15 },
+    baseYoka: 11,
+    peacePenalty: 4,
+    description: '湯屋に憑依すると妖貨+16＆翌朝平穏+4の大シナジー。通常は平穏-4/夜。',
+    accentColor: '#3fb58b',
   },
   onibi: {
     id: 'onibi',
@@ -113,8 +264,18 @@ export const NIGHT_OVERLAYS: Record<NightOverlayType, NightOverlayDef> = {
     cost: { zeni: 20, yoka: 25 },
     baseYoka: 14,
     peacePenalty: 10,
-    description: '隣接する他の裏営業1つごとに妖貨+10。平穏-10/夜のハイリスク連鎖型。',
+    description: '隣接する他の裏営業1つごとに妖貨+10。鍛冶屋に仕込むとさらに妖貨+8。平穏-10/夜。',
     accentColor: '#4bc4be',
+  },
+  tengu: {
+    id: 'tengu',
+    name: '天狗の賭場',
+    subtitle: '紅蓮・超ハイリスク',
+    cost: { zeni: 25, yoka: 30 },
+    baseYoka: 28,
+    peacePenalty: 12,
+    description: '妖貨+28＆翌朝の銭+12を生む荒稼ぎ処。ただし平穏-12/夜の猛毒。大社や櫓と組め。',
+    accentColor: '#c92e2e',
   },
   tanuki: {
     id: 'tanuki',
@@ -126,9 +287,27 @@ export const NIGHT_OVERLAYS: Record<NightOverlayType, NightOverlayDef> = {
     description: '周囲4マスの裏営業による平穏低下を50%軽減（収益は止めない）。',
     accentColor: '#9b72cf',
   },
+  zashiki: {
+    id: 'zashiki',
+    name: '座敷童の宿',
+    subtitle: '金ほたる・福の神',
+    cost: { zeni: 25, yoka: 25 },
+    baseYoka: 6,
+    peacePenalty: 0,
+    description: '平穏低下なし（むしろ平穏+2！）。周囲4マスの昼収益(銭)を+15%底上げ。',
+    accentColor: '#e6be53',
+  },
 };
 
-export const NIGHT_OVERLAY_ORDER: NightOverlayType[] = ['sakaba', 'kitsune', 'onibi', 'tanuki'];
+export const NIGHT_OVERLAY_ORDER: NightOverlayType[] = [
+  'sakaba',
+  'kitsune',
+  'kappa',
+  'onibi',
+  'tengu',
+  'tanuki',
+  'zashiki',
+];
 
 export const CALENDAR_EVENTS: Record<CalendarEventId, CalendarEventDef> = {
   none: {
@@ -180,10 +359,10 @@ export const CALENDAR_EVENTS: Record<CalendarEventId, CalendarEventDef> = {
 
 export function getCalendarEventForDay(day: number): CalendarEventDef {
   if (day <= 2) return CALENDAR_EVENTS.none;
-  const mod = ((day - 3) % 8);
-  if (mod === 0) return CALENDAR_EVENTS.daimyo; // 3, 11, 19...
-  if (mod === 2) return CALENDAR_EVENTS.hyakki; // 5, 13, 21...
-  if (mod === 4) return CALENDAR_EVENTS.inspector; // 7, 15, 23...
-  if (mod === 6) return CALENDAR_EVENTS.matsuri; // 9, 17, 25...
+  const mod = (day - 3) % 8;
+  if (mod === 0) return CALENDAR_EVENTS.daimyo;
+  if (mod === 2) return CALENDAR_EVENTS.hyakki;
+  if (mod === 4) return CALENDAR_EVENTS.inspector;
+  if (mod === 6) return CALENDAR_EVENTS.matsuri;
   return CALENDAR_EVENTS.none;
 }

@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { GRID_SIZE } from '../core/definitions';
-import type { BuildingLevel, DayBuildingType, TileData } from '../core/types';
+import type { BuildingLevel, DayBuildingType, DecorType, TileData } from '../core/types';
 import { BoardMesh, type BoardTileCoord, tileToWorld } from './BoardMesh';
 import {
   type BuildingMeshHandle,
+  type DecorMeshHandle,
   createDayBuildingMesh,
+  createDecorMesh,
   createGhostBuildingMesh,
+  createGhostDecorMesh,
   createNaturePropMesh,
 } from './DayBuildings';
 import { LightingManager } from './LightingManager';
@@ -15,6 +18,10 @@ import {
   type NightOverlayHandle,
   updateNightOverlayVisuals,
 } from './NightOverlays';
+
+export type GhostSpec =
+  | { kind: 'building'; type: DayBuildingType; level: BuildingLevel }
+  | { kind: 'decor'; type: DecorType };
 
 export interface SceneCallbacks {
   onTileHover: (coord: BoardTileCoord | null) => void;
@@ -36,6 +43,7 @@ export class DioramaScene {
   private lastHoverKey = '';
 
   private readonly dayMeshes = new Map<string, BuildingMeshHandle>();
+  private readonly decorMeshes = new Map<string, DecorMeshHandle>();
   private readonly nightMeshes = new Map<string, NightOverlayHandle>();
   private readonly natureMeshes = new Map<string, THREE.Group>();
 
@@ -132,7 +140,7 @@ export class DioramaScene {
         // 自然物の差分同期
         const existingNature = this.natureMeshes.get(key);
         const existingNatureType = existingNature?.userData.natureProp ?? 'none';
-        const desiredNature = tile.dayBuilding === null ? tile.natureProp : 'none';
+        const desiredNature = tile.dayBuilding === null && tile.decor === null ? tile.natureProp : 'none';
         if (existingNatureType !== desiredNature) {
           if (existingNature) {
             this.scene.remove(existingNature);
@@ -150,7 +158,25 @@ export class DioramaScene {
           }
         }
 
-        // 表建物（種別＋レベル）の差分同期
+        // 道・装飾品の差分同期
+        const existingDecor = this.decorMeshes.get(key);
+        const existingDecorType = existingDecor?.type ?? null;
+        if (existingDecorType !== tile.decor) {
+          if (existingDecor) {
+            this.scene.remove(existingDecor.group);
+            this.decorMeshes.delete(key);
+          }
+          if (tile.decor) {
+            const handle = createDecorMesh(tile.decor);
+            const pos = tileToWorld(x, z);
+            handle.group.position.set(pos.x, 0, pos.z);
+            handle.group.scale.setScalar(0.01);
+            this.scene.add(handle.group);
+            this.decorMeshes.set(key, handle);
+          }
+        }
+
+        // 表建物の差分同期
         const existingDay = this.dayMeshes.get(key);
         const existingDaySig = existingDay
           ? `${existingDay.group.userData.buildingType}:${existingDay.group.userData.level}`
@@ -198,7 +224,7 @@ export class DioramaScene {
     isValid: boolean,
     affectedCoords: BoardTileCoord[],
     rangeColor: string,
-    ghost?: { type: DayBuildingType; level: BuildingLevel } | null
+    ghost?: GhostSpec | null
   ): void {
     this.board.setHover(coord, isValid, affectedCoords, rangeColor);
 
@@ -211,10 +237,14 @@ export class DioramaScene {
       return;
     }
 
-    const nextKey = `${ghost.type}:${ghost.level}`;
+    const nextKey =
+      ghost.kind === 'building' ? `b:${ghost.type}:${ghost.level}` : `d:${ghost.type}`;
     if (this.ghostKey !== nextKey || !this.ghostGroup) {
       if (this.ghostGroup) this.scene.remove(this.ghostGroup);
-      this.ghostGroup = createGhostBuildingMesh(ghost.type, ghost.level);
+      this.ghostGroup =
+        ghost.kind === 'building'
+          ? createGhostBuildingMesh(ghost.type, ghost.level)
+          : createGhostDecorMesh(ghost.type);
       this.ghostKey = nextKey;
       this.scene.add(this.ghostGroup);
     }
@@ -324,8 +354,25 @@ export class DioramaScene {
         handle.group.scale.set(bounce, bounce, bounce);
       }
       for (const mat of handle.windowMaterials) {
-        mat.emissiveIntensity = nf * 0.85;
+        if (mat.color.getHex() === 0xff6a2b) {
+          // 鍛冶屋の炉は昼も赤く熾り、夜にさらに明るく
+          mat.emissiveIntensity = 0.9 + nf * 1.4 + Math.sin(elapsed * 6) * 0.15;
+        } else {
+          mat.emissiveIntensity = nf * 0.85;
+        }
       }
+    }
+
+    const lanternFlicker = 0.92 + Math.sin(elapsed * 5.0) * 0.08;
+    for (const d of this.decorMeshes.values()) {
+      if (d.spawnAge < 1) {
+        d.spawnAge = Math.min(1, d.spawnAge + dt * 4.5);
+        const t = d.spawnAge;
+        const bounce = t < 0.7 ? (t / 0.7) * 1.06 : 1.06 - ((t - 0.7) / 0.3) * 0.06;
+        d.group.scale.set(bounce, bounce, bounce);
+      }
+      if (d.lanternMat) d.lanternMat.emissiveIntensity = nf * 1.7 * lanternFlicker;
+      if (d.lanternLight) d.lanternLight.intensity = nf * 1.7 * lanternFlicker;
     }
 
     for (const handle of this.nightMeshes.values()) {

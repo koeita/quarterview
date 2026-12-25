@@ -1,5 +1,6 @@
 import {
   DAY_BUILDINGS,
+  DECOR_ITEMS,
   GRID_SIZE,
   INITIAL_PEACE,
   INITIAL_YOKA,
@@ -14,13 +15,14 @@ import type {
   DailyForecast,
   DayBuildingType,
   DaySummaryRecord,
+  DecorType,
   GameState,
   NightOverlayType,
   TileGainEntry,
   ToolSelection,
 } from './types';
 
-const SAVE_STORAGE_KEY = 'quarterview_save_v2';
+const SAVE_STORAGE_KEY = 'quarterview_save_v3';
 const MAX_UNDO_HISTORY = 20;
 
 interface UndoSnapshot {
@@ -132,21 +134,42 @@ export class GameStore {
       if (tool.kind === 'day_build') {
         return this.buildOrUpgradeDayFacility(x, z, tool.building);
       }
+      if (tool.kind === 'decor_build') {
+        return this.placeDecor(x, z, tool.decor);
+      }
       if (tool.kind === 'demolish') {
-        if (!tile.dayBuilding) {
-          return { ok: false, message: '取り壊す建物がありません。' };
+        if (!tile.dayBuilding && !tile.decor) {
+          return { ok: false, message: '取り壊す建物や装飾がありません。' };
         }
         this.pushUndoSnapshot();
-        const def = DAY_BUILDINGS[tile.dayBuilding];
-        const totalZeniCost = def.cost.zeni + (tile.level === 2 ? def.upgradeCost.zeni : 0);
-        const totalYokaCost = def.cost.yoka + (tile.level === 2 ? def.upgradeCost.yoka : 0);
-        const refundZeni = Math.floor(totalZeniCost * 0.5);
-        const refundYoka = Math.floor(totalYokaCost * 0.5);
-        const oldName = tile.level === 2 ? def.upgradeName : def.name;
 
-        tile.dayBuilding = null;
-        tile.level = 1;
-        tile.nightOverlay = null;
+        if (tile.dayBuilding) {
+          const def = DAY_BUILDINGS[tile.dayBuilding];
+          const totalZeniCost = def.cost.zeni + (tile.level === 2 ? def.upgradeCost.zeni : 0);
+          const totalYokaCost = def.cost.yoka + (tile.level === 2 ? def.upgradeCost.yoka : 0);
+          const refundZeni = Math.floor(totalZeniCost * 0.5);
+          const refundYoka = Math.floor(totalYokaCost * 0.5);
+          const oldName = tile.level === 2 ? def.upgradeName : def.name;
+
+          tile.dayBuilding = null;
+          tile.level = 1;
+          tile.nightOverlay = null;
+          this.state.zeni += refundZeni;
+          this.state.yoka += refundYoka;
+          this.recalculate();
+          this.saveToStorage();
+          return {
+            ok: true,
+            kind: 'remove',
+            message: `${oldName}を取り壊しました（銭+${refundZeni}${refundYoka > 0 ? `・妖貨+${refundYoka}` : ''}）`,
+            changedTile: { x, z },
+          };
+        }
+
+        const dDef = DECOR_ITEMS[tile.decor!];
+        const refundZeni = Math.floor(dDef.cost.zeni * 0.5);
+        const refundYoka = Math.floor(dDef.cost.yoka * 0.5);
+        tile.decor = null;
         this.state.zeni += refundZeni;
         this.state.yoka += refundYoka;
         this.recalculate();
@@ -154,7 +177,7 @@ export class GameStore {
         return {
           ok: true,
           kind: 'remove',
-          message: `${oldName}を取り壊しました（銭+${refundZeni}${refundYoka > 0 ? `・妖貨+${refundYoka}` : ''}）`,
+          message: `${dDef.name}を撤去しました（銭+${refundZeni}${refundYoka > 0 ? `・妖貨+${refundYoka}` : ''}）`,
           changedTile: { x, z },
         };
       }
@@ -183,15 +206,52 @@ export class GameStore {
     }
   }
 
+  private placeDecor(x: number, z: number, decor: DecorType): ActionResult {
+    const tile = this.state.grid[z][x];
+    if (tile.isRoad) {
+      return { ok: false, message: '旧街道の上には設置できません。' };
+    }
+    if (tile.dayBuilding !== null) {
+      return { ok: false, message: '建物があるマスには設置できません。' };
+    }
+    if (tile.decor !== null) {
+      return { ok: false, message: 'すでに道・景観が設置されています（先に解体してください）。' };
+    }
+
+    const dDef = DECOR_ITEMS[decor];
+    if (!this.canAfford(dDef.cost.zeni, dDef.cost.yoka)) {
+      return {
+        ok: false,
+        message: `資金不足です（必要：銭${dDef.cost.zeni}${dDef.cost.yoka > 0 ? `・妖貨${dDef.cost.yoka}` : ''}）`,
+      };
+    }
+
+    this.pushUndoSnapshot();
+    this.state.zeni -= dDef.cost.zeni;
+    this.state.yoka -= dDef.cost.yoka;
+    tile.decor = decor;
+    tile.natureProp = 'none';
+    this.recalculate();
+    this.saveToStorage();
+    return {
+      ok: true,
+      kind: 'build',
+      message: `${dDef.name}を設置しました。`,
+      changedTile: { x, z },
+    };
+  }
+
   private buildOrUpgradeDayFacility(x: number, z: number, building: DayBuildingType): ActionResult {
     const tile = this.state.grid[z][x];
     if (tile.isRoad) {
       return { ok: false, message: '旧街道の上には建築できません。' };
     }
+    if (tile.decor !== null) {
+      return { ok: false, message: '先に道・装飾を取り壊してください。' };
+    }
 
     const def = DAY_BUILDINGS[building];
 
-    // 同種 Lv.1 への重ねクリックで Lv.2 へ格上げ
     if (tile.dayBuilding === building) {
       if (tile.level === 2) {
         return { ok: false, message: `${def.upgradeName}はすでに最高格（Lv.2）です。` };
@@ -250,7 +310,7 @@ export class GameStore {
     }
     const dayDef = DAY_BUILDINGS[tile.dayBuilding];
     if (!dayDef.canPossess) {
-      return { ok: false, message: `${dayDef.name}は神聖なため憑依できません。` };
+      return { ok: false, message: `${dayDef.name}には憑依できません。` };
     }
     if (tile.nightOverlay === overlay) {
       return { ok: false, message: 'すでに同じ裏営業が仕込まれています。' };
@@ -287,7 +347,6 @@ export class GameStore {
       return null;
     }
 
-    // 夜 → 朝の決算
     this.recalculate();
     const { totalZeni, totalYoka, totalPeaceDelta, event, tiles } = this.forecast;
 
@@ -337,7 +396,7 @@ export class GameStore {
     let rank: '松' | '竹' | '梅' | undefined;
     if (isMilestoneReached) {
       const score = this.state.totalZeniEarned + this.state.totalYokaEarned * 1.3 + this.state.peace * 4;
-      rank = score >= 1400 ? '松' : score >= 850 ? '竹' : '梅';
+      rank = score >= 1600 ? '松' : score >= 950 ? '竹' : '梅';
     }
 
     if (isGameOver) {
@@ -384,11 +443,11 @@ export class GameStore {
       list.push('まだ収益施設がありません。旧街道沿いに旅籠や茶屋を建ててみましょう。');
     }
     if (peace < -12) {
-      list.push('夜の妖気が強まりすぎています。社の結界や化け狸の鎮め亭で平穏を整えましょう。');
+      list.push('夜の妖気が強まりすぎています。社・火の見櫓・化け狸・お地蔵さまで平穏を整えましょう。');
     } else if (peace > 0) {
       list.push('宿場町の平穏は穏やかに保たれています。');
     }
-    if (yoka >= 45) {
+    if (yoka >= 50) {
       list.push('妖怪横丁は大いに賑わい、豊かな妖貨が集まりました。');
     }
     return list;
@@ -398,7 +457,7 @@ export class GameStore {
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(this.state));
     } catch {
-      // プライベートブラウジング等で保存不可の場合は黙って続行
+      // ignore
     }
   }
 
@@ -414,6 +473,11 @@ export class GameStore {
         parsed.grid[0]?.length !== GRID_SIZE
       ) {
         return null;
+      }
+      for (const row of parsed.grid) {
+        for (const t of row) {
+          if (t.decor === undefined) t.decor = null;
+        }
       }
       return parsed;
     } catch {

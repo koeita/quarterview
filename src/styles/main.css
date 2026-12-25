@@ -510,29 +510,54 @@ body.phase-night .calendar-tag {
 /* 下部：木札パレット */
 #bottom-palette {
   position: fixed;
-  bottom: 14px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  padding: 10px 14px 12px;
-  width: min(760px, calc(100vw - 32px));
+  padding: 9px 13px 11px;
+  width: min(820px, calc(100vw - 32px));
 }
 
-.palette-caption {
+.palette-top-bar {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   padding-bottom: 7px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--rule-inner);
 }
 
-.palette-heading {
+.palette-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.washi-tab {
   font-family: var(--font-serif);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
+  padding: 3px 10px;
+  border: 1px solid var(--rule-inner);
+  border-radius: 1px;
+  background: var(--washi-inner);
+  color: var(--ink-muted);
+  cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.washi-tab:hover {
+  background: var(--washi-hover);
+  color: var(--ink-main);
+}
+
+.washi-tab.active {
+  background: var(--accent-vermilion);
+  border-color: var(--accent-vermilion);
+  color: #faf6ec;
 }
 
 .palette-detail {
@@ -545,15 +570,15 @@ body.phase-night .calendar-tag {
 
 .fuda-row {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 /* 木札カード：名称・役目・コストの3要素のみ */
 .fuda-card {
   position: relative;
   text-align: left;
-  padding: 8px 10px 8px 13px;
+  padding: 6px 8px 6px 11px;
   border: 1px solid var(--rule-inner);
   border-radius: 1px;
   background: var(--washi-inner);
@@ -561,7 +586,7 @@ body.phase-night .calendar-tag {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -592,9 +617,9 @@ body.phase-night .calendar-tag {
 
 .fuda-name {
   font-family: var(--font-serif);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 
@@ -605,7 +630,7 @@ body.phase-night .calendar-tag {
 }
 
 .fuda-cost {
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -773,20 +798,20 @@ body.phase-night .calendar-tag {
     padding: 8px 12px;
   }
   .calendar-next {
-    max-width: 220px;
+    max-width: 240px;
   }
   #ledger-hud {
-    top: 90px;
+    top: 110px;
     right: 16px;
     padding: 7px 10px;
     gap: 8px;
   }
   #tile-inspector {
-    top: 106px;
+    top: 110px;
     width: 215px;
   }
   #toast-container {
-    top: 152px;
+    top: 168px;
   }
 }
 

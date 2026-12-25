@@ -1,4 +1,9 @@
-import { DAY_BUILDINGS, NIGHT_OVERLAYS, getCalendarEventForDay } from '../core/definitions';
+import {
+  DAY_BUILDINGS,
+  DECOR_ITEMS,
+  NIGHT_OVERLAYS,
+  getCalendarEventForDay,
+} from '../core/definitions';
 import type {
   DailyForecast,
   GameState,
@@ -142,6 +147,7 @@ export class HudView {
     }
 
     const dayDef = tile.dayBuilding ? DAY_BUILDINGS[tile.dayBuilding] : null;
+    const decorDef = tile.decor ? DECOR_ITEMS[tile.decor] : null;
     const nightDef = tile.nightOverlay ? NIGHT_OVERLAYS[tile.nightOverlay] : null;
 
     this.inspectorStatus.textContent = evaluation.isWarded
@@ -154,16 +160,22 @@ export class HudView {
           ? tile.level === 2
             ? 'Lv.2'
             : '営業中'
-          : '空き地';
+          : decorDef
+            ? decorDef.id === 'path'
+              ? '小路'
+              : '景観'
+            : '空き地';
 
     const buildingLabel = dayDef
       ? tile.level === 2
         ? `${dayDef.upgradeName} (Lv.2)`
         : `${dayDef.name} (Lv.1)`
-      : 'なし';
+      : decorDef
+        ? decorDef.name
+        : 'なし';
 
     const rows: string[] = [];
-    rows.push(`<div class="inspector-row"><span>表の建物</span><strong>${buildingLabel}</strong></div>`);
+    rows.push(`<div class="inspector-row"><span>区画</span><strong>${buildingLabel}</strong></div>`);
     rows.push(`<div class="inspector-row"><span>裏の憑依</span><strong>${nightDef ? nightDef.name : 'なし'}</strong></div>`);
     rows.push(`<div class="inspector-row"><span>賑わい</span><strong>${evaluation.bustle}</strong></div>`);
     rows.push(
