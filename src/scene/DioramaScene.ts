@@ -1,9 +1,15 @@
 import * as THREE from 'three';
 import { GRID_SIZE } from '../core/definitions';
-import type { TileData } from '../core/types';
+import type { BuildingLevel, DayBuildingType, TileData } from '../core/types';
 import { BoardMesh, type BoardTileCoord, tileToWorld } from './BoardMesh';
-import { type BuildingMeshHandle, createDayBuildingMesh } from './DayBuildings';
+import {
+  type BuildingMeshHandle,
+  createDayBuildingMesh,
+  createGhostBuildingMesh,
+  createNaturePropMesh,
+} from './DayBuildings';
 import { LightingManager } from './LightingManager';
+import { LivingWorld } from './LivingWorld';
 import {
   createNightOverlayMesh,
   type NightOverlayHandle,
@@ -23,6 +29,7 @@ export class DioramaScene {
   private readonly camera: THREE.OrthographicCamera;
   private readonly lighting: LightingManager;
   private readonly board: BoardMesh;
+  private readonly livingWorld: LivingWorld;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
@@ -30,8 +37,12 @@ export class DioramaScene {
 
   private readonly dayMeshes = new Map<string, BuildingMeshHandle>();
   private readonly nightMeshes = new Map<string, NightOverlayHandle>();
+  private readonly natureMeshes = new Map<string, THREE.Group>();
 
-  private cameraAngle = Math.PI / 4; // 45度クォータービュー
+  private ghostGroup: THREE.Group | null = null;
+  private ghostKey = '';
+
+  private cameraAngle = Math.PI / 4;
   private targetCameraAngle = Math.PI / 4;
   private zoomLevel = 1.0;
   private readonly frustumBase = 9.7;
@@ -61,6 +72,9 @@ export class DioramaScene {
     this.lighting = new LightingManager(this.scene);
     this.board = new BoardMesh();
     this.scene.add(this.board.group);
+
+    this.livingWorld = new LivingWorld();
+    this.scene.add(this.livingWorld.group);
 
     this.bindEvents();
     this.animate();
@@ -92,6 +106,21 @@ export class DioramaScene {
     this.lighting.setTargetNight(isNight);
   }
 
+  public setTownBustle(totalBustle: number): void {
+    this.livingWorld.setTownBustle(totalBustle);
+  }
+
+  public projectTileToScreen(x: number, z: number, yOffset = 1.15): { x: number; y: number } {
+    const world = tileToWorld(x, z);
+    world.y += yOffset;
+    world.project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return {
+      x: ((world.x + 1) / 2) * rect.width + rect.left,
+      y: ((-world.y + 1) / 2) * rect.height + rect.top,
+    };
+  }
+
   public syncBoard(grid: TileData[][], wardedMask: boolean[][]): void {
     this.board.updateWardMap(wardedMask);
 
@@ -100,17 +129,42 @@ export class DioramaScene {
         const tile = grid[z][x];
         const key = `${x},${z}`;
 
-        // 表建物の差分同期
+        // 自然物の差分同期
+        const existingNature = this.natureMeshes.get(key);
+        const existingNatureType = existingNature?.userData.natureProp ?? 'none';
+        const desiredNature = tile.dayBuilding === null ? tile.natureProp : 'none';
+        if (existingNatureType !== desiredNature) {
+          if (existingNature) {
+            this.scene.remove(existingNature);
+            this.natureMeshes.delete(key);
+          }
+          if (desiredNature !== 'none') {
+            const propGroup = createNaturePropMesh(desiredNature);
+            if (propGroup) {
+              propGroup.userData.natureProp = desiredNature;
+              const pos = tileToWorld(x, z);
+              propGroup.position.set(pos.x, 0, pos.z);
+              this.scene.add(propGroup);
+              this.natureMeshes.set(key, propGroup);
+            }
+          }
+        }
+
+        // 表建物（種別＋レベル）の差分同期
         const existingDay = this.dayMeshes.get(key);
-        const existingDayType = existingDay?.group.userData.buildingType ?? null;
-        if (existingDayType !== tile.dayBuilding) {
+        const existingDaySig = existingDay
+          ? `${existingDay.group.userData.buildingType}:${existingDay.group.userData.level}`
+          : '';
+        const desiredDaySig = tile.dayBuilding ? `${tile.dayBuilding}:${tile.level}` : '';
+        if (existingDaySig !== desiredDaySig) {
           if (existingDay) {
             this.scene.remove(existingDay.group);
             this.dayMeshes.delete(key);
           }
           if (tile.dayBuilding) {
-            const handle = createDayBuildingMesh(tile.dayBuilding);
+            const handle = createDayBuildingMesh(tile.dayBuilding, tile.level);
             handle.group.userData.buildingType = tile.dayBuilding;
+            handle.group.userData.level = tile.level;
             const pos = tileToWorld(x, z);
             handle.group.position.set(pos.x, 0, pos.z);
             handle.group.scale.setScalar(0.01);
@@ -143,9 +197,30 @@ export class DioramaScene {
     coord: BoardTileCoord | null,
     isValid: boolean,
     affectedCoords: BoardTileCoord[],
-    rangeColor: string
+    rangeColor: string,
+    ghost?: { type: DayBuildingType; level: BuildingLevel } | null
   ): void {
     this.board.setHover(coord, isValid, affectedCoords, rangeColor);
+
+    if (!coord || !ghost || !isValid) {
+      if (this.ghostGroup) {
+        this.scene.remove(this.ghostGroup);
+        this.ghostGroup = null;
+        this.ghostKey = '';
+      }
+      return;
+    }
+
+    const nextKey = `${ghost.type}:${ghost.level}`;
+    if (this.ghostKey !== nextKey || !this.ghostGroup) {
+      if (this.ghostGroup) this.scene.remove(this.ghostGroup);
+      this.ghostGroup = createGhostBuildingMesh(ghost.type, ghost.level);
+      this.ghostKey = nextKey;
+      this.scene.add(this.ghostGroup);
+    }
+
+    const pos = tileToWorld(coord.x, coord.z);
+    this.ghostGroup.position.set(pos.x, 0.04, pos.z);
   }
 
   private updateCameraPosition(): void {
@@ -226,7 +301,6 @@ export class DioramaScene {
     const dt = Math.min(0.05, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
 
-    // 視点の滑らかな回転補間
     if (Math.abs(this.targetCameraAngle - this.cameraAngle) > 0.001) {
       this.cameraAngle += (this.targetCameraAngle - this.cameraAngle) * Math.min(1, dt * 8);
       this.updateCameraPosition();
@@ -236,12 +310,15 @@ export class DioramaScene {
     const nf = this.lighting.nightFactor;
 
     this.board.updateVisuals(nf, elapsed);
+    this.livingWorld.update(dt, elapsed, nf);
 
-    // 建物のポップアップアニメーション＆夜間障子発光
+    if (this.ghostGroup) {
+      this.ghostGroup.position.y = 0.06 + Math.sin(elapsed * 4.5) * 0.03;
+    }
+
     for (const handle of this.dayMeshes.values()) {
       if (handle.spawnAge < 1) {
         handle.spawnAge = Math.min(1, handle.spawnAge + dt * 4.2);
-        // 軽いオーバーシュート（バウンス）
         const t = handle.spawnAge;
         const bounce = t < 0.7 ? (t / 0.7) * 1.08 : 1.08 - ((t - 0.7) / 0.3) * 0.08;
         handle.group.scale.set(bounce, bounce, bounce);
@@ -251,7 +328,6 @@ export class DioramaScene {
       }
     }
 
-    // 裏営業の発光・浮遊アニメーション
     for (const handle of this.nightMeshes.values()) {
       updateNightOverlayVisuals(handle, nf, elapsed);
     }

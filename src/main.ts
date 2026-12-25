@@ -1,8 +1,10 @@
 import './styles/main.css';
+import { SoundEngine } from './audio/SoundEngine';
 import { DAY_BUILDINGS, GRID_SIZE } from './core/definitions';
 import { getOrthogonalCoords } from './core/grid';
+import { simulateToolPreview } from './core/simulation';
 import { GameStore } from './core/state';
-import type { ToolSelection } from './core/types';
+import type { BuildingLevel, DayBuildingType, ToolSelection } from './core/types';
 import type { BoardTileCoord } from './scene/BoardMesh';
 import { DioramaScene } from './scene/DioramaScene';
 import { BuildPalette } from './ui/BuildPalette';
@@ -12,6 +14,10 @@ import { SummaryModal } from './ui/SummaryModal';
 const store = new GameStore();
 const hud = new HudView();
 const summaryModal = new SummaryModal();
+const sound = new SoundEngine();
+
+const guideModal = document.getElementById('guide-modal')!;
+const isAnyModalOpen = (): boolean => summaryModal.isOpen() || !guideModal.classList.contains('hidden');
 
 let hoveredCoord: BoardTileCoord | null = null;
 
@@ -27,73 +33,97 @@ const diorama = new DioramaScene(canvasContainer, {
     updateHoverFeedback();
   },
   onTileClick: (coord) => {
-    if (summaryModal.isOpen()) return;
+    if (isAnyModalOpen()) return;
+    const previewBefore = simulateToolPreview(store.state, store.forecast, coord.x, coord.z);
     const result = store.applyToolAt(coord.x, coord.z);
     hud.showToast(result.message, !result.ok);
+
     if (result.ok) {
+      if (result.kind === 'build') sound.playBuild();
+      else if (result.kind === 'upgrade') sound.playUpgrade();
+      else if (result.kind === 'possess') sound.playPossess();
+      else sound.playRemove();
+
+      if (result.changedTile) {
+        const pt = diorama.projectTileToScreen(result.changedTile.x, result.changedTile.z, 1.35);
+        if (result.kind === 'upgrade') {
+          hud.spawnFloatingText(pt.x, pt.y, '格上げ Lv.2', 'zeni');
+        } else if (previewBefore.deltaZeni > 0) {
+          hud.spawnFloatingText(pt.x, pt.y, `銭 +${previewBefore.deltaZeni}/日`, 'zeni');
+        } else if (previewBefore.deltaYoka > 0) {
+          hud.spawnFloatingText(pt.x, pt.y, `妖貨 +${previewBefore.deltaYoka}/夜`, 'yoka');
+        } else if (previewBefore.deltaPeace > 0) {
+          hud.spawnFloatingText(pt.x, pt.y, `平穏 +${previewBefore.deltaPeace}`, 'yoka');
+        }
+      }
+
       refreshAll();
+    } else {
+      sound.playError();
     }
   },
 });
 
-function getHoverValidationAndRange(coord: BoardTileCoord): {
-  isValid: boolean;
+function getHoverRangeAndGhost(coord: BoardTileCoord): {
   affected: BoardTileCoord[];
   rangeColor: string;
+  ghost: { type: DayBuildingType; level: BuildingLevel } | null;
 } {
   const tile = store.state.grid[coord.z][coord.x];
   const tool = store.state.selectedTool;
-  let isValid = false;
   let affected: BoardTileCoord[] = [];
   let rangeColor = '#6ce5d8';
+  let ghost: { type: DayBuildingType; level: BuildingLevel } | null = null;
 
   if (tool.kind === 'day_build') {
-    isValid = !tile.isRoad && tile.dayBuilding === null;
+    if (tile.dayBuilding === null && !tile.isRoad) {
+      ghost = { type: tool.building, level: 1 };
+    } else if (tile.dayBuilding === tool.building && tile.level === 1) {
+      ghost = { type: tool.building, level: 2 };
+    }
+
     if (tool.building === 'hatago') {
       affected = getOrthogonalCoords(coord.x, coord.z);
-      rangeColor = '#f2c14e';
+      rangeColor = '#d9a44a';
     } else if (tool.building === 'kura') {
       affected = getOrthogonalCoords(coord.x, coord.z);
       rangeColor = '#d9d4c7';
     } else if (tool.building === 'yashiro') {
       affected = getOrthogonalCoords(coord.x, coord.z);
-      rangeColor = '#fff2c2';
+      rangeColor = '#f7e9be';
     }
-  } else if (tool.kind === 'demolish') {
-    isValid = tile.dayBuilding !== null;
   } else if (tool.kind === 'night_overlay') {
     const canPossess = tile.dayBuilding !== null && DAY_BUILDINGS[tile.dayBuilding].canPossess;
-    isValid = canPossess && tile.nightOverlay !== tool.overlay;
-    if (tool.overlay === 'tanuki') {
-      affected = getOrthogonalCoords(coord.x, coord.z);
-      rangeColor = '#b388ff';
-    } else if (tool.overlay === 'onibi') {
-      affected = getOrthogonalCoords(coord.x, coord.z);
-      rangeColor = '#3fd4d0';
+    if (canPossess) {
+      if (tool.overlay === 'tanuki') {
+        affected = getOrthogonalCoords(coord.x, coord.z);
+        rangeColor = '#b388ff';
+      } else if (tool.overlay === 'onibi') {
+        affected = getOrthogonalCoords(coord.x, coord.z);
+        rangeColor = '#4bc4be';
+      }
     }
-  } else if (tool.kind === 'exorcise') {
-    isValid = tile.nightOverlay !== null;
-  } else {
-    isValid = true;
   }
 
-  return { isValid, affected, rangeColor };
+  return { affected, rangeColor, ghost };
 }
 
 function updateHoverFeedback(): void {
   if (!hoveredCoord) {
-    diorama.setHoverVisual(null, true, [], '#6ce5d8');
-    hud.renderInspector(null, null);
+    diorama.setHoverVisual(null, true, [], '#6ce5d8', null);
+    hud.renderInspector(null, null, null);
     return;
   }
 
   const { x, z } = hoveredCoord;
   const tile = store.state.grid[z][x];
   const evaluation = store.forecast.tiles[z][x];
-  const { isValid, affected, rangeColor } = getHoverValidationAndRange(hoveredCoord);
+  const preview = simulateToolPreview(store.state, store.forecast, x, z);
+  const { affected, rangeColor, ghost } = getHoverRangeAndGhost(hoveredCoord);
 
-  diorama.setHoverVisual(hoveredCoord, isValid, affected, rangeColor);
-  hud.renderInspector(tile, evaluation);
+  const visualValid = store.state.selectedTool.kind === 'none' ? true : preview.valid;
+  diorama.setHoverVisual(hoveredCoord, visualValid, affected, rangeColor, preview.valid ? ghost : null);
+  hud.renderInspector(tile, evaluation, preview);
 }
 
 function refreshAll(): void {
@@ -108,17 +138,32 @@ function refreshAll(): void {
 
   diorama.syncBoard(store.state.grid, wardedMask);
   diorama.setNightMode(store.state.phase === 'night');
-  hud.render(store.state, store.forecast);
+  diorama.setTownBustle(store.forecast.totalBustle);
+  hud.render(store.state, store.forecast, store.canUndo(), sound.muted);
   palette.render(store.state);
   updateHoverFeedback();
 }
 
 function handleAdvancePhase(): void {
-  if (summaryModal.isOpen()) return;
+  if (isAnyModalOpen()) return;
+  hud.clearToasts();
   const record = store.advancePhase();
   refreshAll();
 
   if (record) {
+    sound.playMorningCoin();
+    // 各建物頭上に収支フローティング演出を飛ばす
+    record.tileGains.forEach((g, idx) => {
+      const pt = diorama.projectTileToScreen(g.x, g.z, 1.35);
+      const parts: string[] = [];
+      if (g.zeni > 0) parts.push(`+${g.zeni}銭`);
+      if (g.yoka > 0) parts.push(`+${g.yoka}妖貨`);
+      if (g.peace > 0) parts.push(`+${g.peace}平穏`);
+      else if (g.peace < 0) parts.push(`${g.peace}平穏`);
+      const tone = g.yoka > 0 ? 'yoka' : g.zeni > 0 ? 'zeni' : g.peace < 0 ? 'bad' : 'neutral';
+      hud.spawnFloatingText(pt.x, pt.y, parts.join(' '), tone, idx * 45);
+    });
+
     summaryModal.show(record, () => {
       if (record.isGameOver) {
         store.reset();
@@ -127,26 +172,71 @@ function handleAdvancePhase(): void {
       }
     });
   } else {
+    sound.playDuskBell();
     hud.showToast('日が暮れ、妖怪横丁の刻となりました。');
   }
 }
 
+function handleUndo(): void {
+  if (isAnyModalOpen()) return;
+  const res = store.undo();
+  if (res.ok) {
+    sound.playRemove();
+    hud.showToast(res.message);
+    refreshAll();
+  }
+}
+
 document.getElementById('btn-phase-advance')!.addEventListener('click', handleAdvancePhase);
+document.getElementById('btn-undo')!.addEventListener('click', handleUndo);
 document.getElementById('btn-rotate-left')!.addEventListener('click', () => diorama.rotateCamera(-1));
 document.getElementById('btn-rotate-right')!.addEventListener('click', () => diorama.rotateCamera(1));
+document.getElementById('btn-sound')!.addEventListener('click', () => {
+  const muted = sound.toggleMute();
+  refreshAll();
+  hud.showToast(muted ? '効果音を消音にしました。' : '効果音を有効にしました。');
+});
+
+document.getElementById('btn-guide')!.addEventListener('click', () => {
+  guideModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-guide')!.addEventListener('click', () => {
+  guideModal.classList.add('hidden');
+});
+document.getElementById('btn-reset-game')!.addEventListener('click', () => {
+  guideModal.classList.add('hidden');
+  store.reset();
+  refreshAll();
+  hud.showToast('新たな宿場町を最初から始めました。');
+});
 
 window.addEventListener('keydown', (e) => {
-  if (summaryModal.isOpen()) return;
+  if (e.key === 'Escape') {
+    if (!guideModal.classList.contains('hidden')) {
+      guideModal.classList.add('hidden');
+      return;
+    }
+    if (!summaryModal.isOpen()) {
+      store.setTool({ kind: 'none' });
+      refreshAll();
+    }
+    return;
+  }
+  if (isAnyModalOpen()) return;
   if (e.key === 'q' || e.key === 'Q') {
     diorama.rotateCamera(-1);
   } else if (e.key === 'e' || e.key === 'E') {
     diorama.rotateCamera(1);
-  } else if (e.key === 'Escape') {
-    store.setTool({ kind: 'none' });
+  } else if (e.key === 'z' || e.key === 'Z') {
+    handleUndo();
+  } else if (e.key === 'm' || e.key === 'M') {
+    sound.toggleMute();
     refreshAll();
   }
 });
 
 // 初期描画
 refreshAll();
-hud.showToast('旧街道沿いに旅籠や茶屋を建て、宵へ移ってみましょう。');
+if (store.state.day === 1 && store.forecast.totalZeni === 0) {
+  hud.showToast('旧街道沿いに旅籠や茶屋を建て、宵へ移ってみましょう。');
+}
