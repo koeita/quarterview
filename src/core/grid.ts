@@ -1,5 +1,23 @@
 import { GRID_SIZE, ROAD_ROW_Z } from './definitions';
-import type { TileData } from './types';
+import type { NaturePropType, TileData } from './types';
+
+function pickInitialNatureProp(x: number, z: number): NaturePropType {
+  if (z === ROAD_ROW_Z) return 'none';
+  // 街道すぐ横の中央エリアは開けておき、四隅・外周に和風の自然物を対称寄りに点在させる
+  const distX = Math.abs(x - 3);
+  const distZ = Math.abs(z - 3);
+  if (distX <= 1 && distZ <= 1) return 'none';
+
+  // 左右対称な配置パターン
+  const symX = Math.min(x, GRID_SIZE - 1 - x);
+  const symZ = Math.min(z, GRID_SIZE - 1 - z);
+
+  if (symX === 0 && symZ === 0) return 'pine';
+  if (symX === 1 && symZ === 0) return 'bamboo';
+  if (symX === 0 && symZ === 1) return 'rock';
+  if (symX === 2 && symZ === 0) return 'pine';
+  return 'none';
+}
 
 export function createInitialGrid(): TileData[][] {
   const grid: TileData[][] = [];
@@ -10,13 +28,19 @@ export function createInitialGrid(): TileData[][] {
         x,
         z,
         isRoad: z === ROAD_ROW_Z,
+        natureProp: pickInitialNatureProp(x, z),
         dayBuilding: null,
+        level: 1,
         nightOverlay: null,
       });
     }
     grid.push(row);
   }
   return grid;
+}
+
+export function cloneGrid(grid: TileData[][]): TileData[][] {
+  return grid.map((row) => row.map((tile) => ({ ...tile })));
 }
 
 export function isInBounds(x: number, z: number): boolean {

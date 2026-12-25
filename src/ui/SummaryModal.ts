@@ -31,13 +31,14 @@ export class SummaryModal {
       this.subtitleEl.textContent = `${record.day}日目の夜、妖怪横丁の妖気が宿場町を呑み込みました。`;
       this.confirmBtn.textContent = '最初からやり直す';
     } else if (record.isMilestoneReached) {
-      this.sealEl.textContent = '祝';
-      this.titleEl.textContent = `宿場町繁栄（${record.day}日達成）`;
-      this.subtitleEl.textContent = '昼の賑わいと夜の幻想を見事に両立させました。このまま続けることもできます。';
+      this.sealEl.textContent = record.rank ?? '祝';
+      this.titleEl.textContent = `宿場町品評会：評価「${record.rank ?? '竹'}」`;
+      this.subtitleEl.textContent = `${record.day}日間、昼の宿場町と夜の妖怪横丁を見事に治めました。このままエンドレスで続けることもできます。`;
       this.confirmBtn.textContent = 'そのまま続ける';
     } else {
       this.sealEl.textContent = '朝';
-      this.titleEl.textContent = `${record.day}日目の朝決算`;
+      const evSuffix = record.eventName ? `（${record.eventName}）` : '';
+      this.titleEl.textContent = `${record.day}日目の朝決算${evSuffix}`;
       this.subtitleEl.textContent = '昼の宿場町と夜の妖怪横丁の収支がまとまりました。';
       this.confirmBtn.textContent = `${record.day + 1}日目の昼へ`;
     }
