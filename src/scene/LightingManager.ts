@@ -21,13 +21,14 @@ export class LightingManager {
   private readonly dirLight: THREE.DirectionalLight;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly fillLight: THREE.DirectionalLight;
-  private readonly fog: THREE.FogExp2;
+  private readonly fog: THREE.Fog;
   private readonly tempColor = new THREE.Color();
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
     this.scene.background = DAY_BG.clone();
-    this.fog = new THREE.FogExp2(DAY_BG.getHex(), 0.014);
+    // 7×7の町並み（カメラ距離 ~27.5）は鮮明に保ち、外周の里山・遠景が霞へ自然に溶けるリニアフォグ
+    this.fog = new THREE.Fog(DAY_BG.getHex(), 31, 47);
     this.scene.fog = this.fog;
 
     this.hemiLight = new THREE.HemisphereLight(DAY_HEMI_SKY, DAY_HEMI_GROUND, 0.95);
@@ -38,8 +39,8 @@ export class LightingManager {
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(2048, 2048);
     this.dirLight.shadow.camera.near = 1;
-    this.dirLight.shadow.camera.far = 50;
-    const d = 10;
+    this.dirLight.shadow.camera.far = 55;
+    const d = 14;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
@@ -47,7 +48,6 @@ export class LightingManager {
     this.dirLight.shadow.bias = -0.0005;
     this.scene.add(this.dirLight);
 
-    // 影側が潰れすぎないための柔らかな補助光
     this.fillLight = new THREE.DirectionalLight('#b7c8e6', 0.35);
     this.fillLight.position.set(-10, 8, -8);
     this.scene.add(this.fillLight);
@@ -70,7 +70,6 @@ export class LightingManager {
   }
 
   private applyLighting(t: number): void {
-    // 0 -> 0.45 -> 1 で逢魔が時（夕暮れ）を経由して墨紺へ
     if (t < 0.45) {
       const u = t / 0.45;
       this.tempColor.copy(DAY_BG).lerp(DUSK_BG, u);
@@ -83,7 +82,8 @@ export class LightingManager {
 
     (this.scene.background as THREE.Color).copy(this.tempColor);
     this.fog.color.copy(this.tempColor);
-    this.fog.density = THREE.MathUtils.lerp(0.012, 0.022, t);
+    this.fog.near = THREE.MathUtils.lerp(31, 28, t);
+    this.fog.far = THREE.MathUtils.lerp(47, 43, t);
 
     this.dirLight.intensity = THREE.MathUtils.lerp(1.55, 0.55, t);
     this.dirLight.position.set(

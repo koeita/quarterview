@@ -41,7 +41,8 @@ export class LivingWorld {
 
   constructor() {
     this.roadZWorld = tileToWorld(0, ROAD_ROW_Z).z;
-    this.halfSpan = (GRID_SIZE * TILE_SIZE) / 2 - 0.15;
+    // 街道の延伸先の霞の中から現れ、霞の中へ歩いていく
+    this.halfSpan = (GRID_SIZE * TILE_SIZE) / 2 + 7.5;
 
     // 昼の旅人（最大10人プール）
     for (let i = 0; i < 10; i++) {
